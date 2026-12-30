@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pakistan Life Simulator — Prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#8fc8e8;font-family:Arial,sans-serif}
+#hud{position:fixed;z-index:2;top:10px;left:10px;color:white;background:#101820d9;padding:10px 13px;border-radius:12px;font-weight:bold;text-shadow:1px 1px #000}
+#help{position:fixed;z-index:2;right:10px;top:10px;color:#fff;background:#101820d9;padding:10px;border-radius:12px;font-size:12px;max-width:190px}
+#controls{position:fixed;z-index:3;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.pad{display:grid;grid-template-columns:55px 55px 55px;gap:6px;pointer-events:auto}
+button{border:1px solid #ffffff70;background:#14212ddd;color:white;border-radius:12px;padding:13px;font-weight:bold;font-size:16px;touch-action:none}
+#actions{display:flex;gap:8px;align-items:end;pointer-events:auto}#actions button{font-size:12px;padding:14px 10px}
+</style>
+</head>
+<body>
+<div id="hud">🇵🇰 PAKISTAN LIFE SIMULATOR<br><span id="vehicle">On foot</span> · Rs. 12,500 · 16:30<br><small>Sargodha • Punjab</small></div>
+<div id="help">Explore the city prototype<br>WASD / arrow keys to move<br>Tap buttons on mobile<br>Switch between car and bike</div>
+<div id="controls">
+ <div class="pad"><span></span><button data-key="ArrowUp">▲</button><span></span><button data-key="ArrowLeft">◀</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button></div>
+ <div id="actions"><button id="car">CAR</button><button id="bike">BIKE</button><button id="exit">EXIT</button></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fc8e8);scene.fog=new THREE.Fog(0x8fc8e8,65,180);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,400);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x596b50,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-30,60,25);sun.castShadow=true;scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),mat(0x9b9b75));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(18,240),mat(0x34383b));road.rotation.x=-Math.PI/2;road.position.y=0;scene.add(road);
+for(let z=-110;z<120;z+=12){let line=new THREE.Mesh(new THREE.BoxGeometry(.18,.03,5),mat(0xf4e9c9));line.position.set(0,.03,z);scene.add(line)}
+for(let side of [-1,1]){
+ let foot=new THREE.Mesh(new THREE.BoxGeometry(3,.15,240),mat(0xb5aa8d));foot.position.set(side*10.5,.02,0);scene.add(foot);
+ for(let z=-105;z<110;z+=15){
+  let w=5+Math.random()*4,h=5+Math.random()*9,d=7+Math.random()*4;
+  let b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat([0xd9b98e,0xc9c4b4,0xb97c62,0x9daeb0][Math.floor(Math.random()*4)]));
+  b.position.set(side*(16+Math.random()*4),h/2,z);b.castShadow=true;scene.add(b);
+  let winmat=mat(0x6b9ca7);
+  for(let y=1.8;y<h-.5;y+=2.1)for(let x=-w/2+1;x<w/2-.4;x+=1.7){let win=new THREE.Mesh(new THREE.BoxGeometry(.8,.9,.06),winmat);win.position.set(b.position.x+x,y,z+d/2+.04);scene.add(win)}
+ }
+}
+// Simple roadside trees
+for(let side of [-1,1])for(let z=-95;z<100;z+=19){
+ let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,2.2,7),mat(0x765034));trunk.position.set(side*13,1.1,z);scene.add(trunk);
+ let crown=new THREE.Mesh(new THREE.SphereGeometry(1.5,8,7),mat(0x397346));crown.position.set(side*13,3,z);scene.add(crown);
+}
+function vehicle(color,bike=false){
+ const g=new THREE.Group(),body=new THREE.Mesh(new THREE.BoxGeometry(bike?.65:2,bike?.65:1, bike?2.1:4),mat(color));body.position.y=bike?.85:.85;g.add(body);
+ if(!bike){let cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.75,1.8),mat(0x8db7c6));cabin.position.set(0,1.55,-.1);g.add(cabin)}
+ let wheelmat=mat(0x151515);for(let x of (bike?[-.38,.38]:[-1,1]))for(let z of (bike?[-.75,.75]:[-1.25,1.25])){if(bike&&x>.0)continue;let wh=new THREE.Mesh(new THREE.CylinderGeometry(bike?.34:.43,bike?.34:.43,.22,12),wheelmat);wh.rotation.z=Math.PI/2;wh.position.set(x,bike?.45:.45,z);g.add(wh)}
+ return g;
+}
+const player=new THREE.Group();const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.85,4,8),mat(0xf2f0e8));torso.position.y=1.15;player.add(torso);let head=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),mat(0xb77d57));head.position.y=1.95;player.add(head);scene.add(player);player.position.set(2,0,5);
+const carObj=vehicle(0xffffff,false),bikeObj=vehicle(0xc51f25,true);scene.add(carObj,bikeObj);carObj.position.set(3,0,12);bikeObj.position.set(-3,0,17);let mode='foot',active=player;
+const keys={};addEventListener('keydown',e=>keys[e.key]=true);addEventListener('keyup',e=>keys[e.key]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+function setMode(m){mode=m;active=m==='car'?carObj:m==='bike'?bikeObj:player;document.getElementById('vehicle').textContent=m==='foot'?'On foot':m.toUpperCase()+' mode';}
+document.getElementById('car').onclick=()=>{setMode('car');carObj.position.copy(player.position)};
+document.getElementById('bike').onclick=()=>{setMode('bike');bikeObj.position.copy(player.position)};
+document.getElementById('exit').onclick=()=>{player.position.copy(active.position);setMode('foot')};
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04),speed=mode==='car'?13:mode==='bike'?10:5;
+ let f=(keys.ArrowUp||keys.w?1:0)-(keys.ArrowDown||keys.s?1:0),turn=(keys.ArrowLeft||keys.a?1:0)-(keys.ArrowRight||keys.d?1:0);
+ active.rotation.y+=turn*dt*1.8;let dir=new THREE.Vector3(Math.sin(active.rotation.y),0,Math.cos(active.rotation.y));active.position.addScaledVector(dir,f*speed*dt);
+ active.position.x=THREE.MathUtils.clamp(active.position.x,-8,8);active.position.z=THREE.MathUtils.clamp(active.position.z,-115,115);
+ let target=new THREE.Vector3(active.position.x,active.position.y+3.5,active.position.z+7);camera.position.lerp(target,.09);camera.lookAt(active.position.x,active.position.y+1,active.position.z-2);
+ renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
